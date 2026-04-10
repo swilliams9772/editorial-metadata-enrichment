@@ -1,0 +1,221 @@
+version: "1.0.0"
+effective_date: "2026-01-01"
+
+genres:
+  - id: genre_action
+    label: Action
+    children:
+      - id: genre_action_adventure
+        label: Action Adventure
+      - id: genre_action_thriller
+        label: Action Thriller
+      - id: genre_martial_arts
+        label: Martial Arts
+  - id: genre_comedy
+    label: Comedy
+    children:
+      - id: genre_romantic_comedy
+        label: Romantic Comedy
+      - id: genre_dark_comedy
+        label: Dark Comedy
+      - id: genre_satire
+        label: Satire
+  - id: genre_drama
+    label: Drama
+    children:
+      - id: genre_crime_drama
+        label: Crime Drama
+      - id: genre_family_drama
+        label: Family Drama
+      - id: genre_legal_drama
+        label: Legal Drama
+      - id: genre_medical_drama
+        label: Medical Drama
+      - id: genre_period_drama
+        label: Period Drama
+  - id: genre_documentary
+    label: Documentary
+    children:
+      - id: genre_true_crime
+        label: True Crime
+      - id: genre_nature
+        label: Nature
+      - id: genre_biographical
+        label: Biographical
+  - id: genre_horror
+    label: Horror
+    children:
+      - id: genre_psychological_horror
+        label: Psychological Horror
+      - id: genre_supernatural
+        label: Supernatural
+  - id: genre_scifi
+    label: Science Fiction
+    children:
+      - id: genre_dystopian
+        label: Dystopian
+      - id: genre_space_opera
+        label: Space Opera
+  - id: genre_animation
+    label: Animation
+    children:
+      - id: genre_anime
+        label: Anime
+      - id: genre_family_animation
+        label: Family Animation
+  - id: genre_romance
+    label: Romance
+  - id: genre_fantasy
+    label: Fantasy
+  - id: genre_mystery
+    label: Mystery
+  - id: genre_western
+    label: Western
+
+themes:
+  - id: theme_redemption
+    label: Redemption
+  - id: theme_coming_of_age
+    label: Coming of Age
+  - id: theme_identity
+    label: Identity
+  - id: theme_family
+    label: Family & Relationships
+  - id: theme_power
+    label: Power & Corruption
+  - id: theme_survival
+    label: Survival
+  - id: theme_justice
+    label: Justice
+  - id: theme_love
+    label: Love
+  - id: theme_betrayal
+    label: Betrayal
+  - id: theme_sacrifice
+    label: Sacrifice
+  - id: theme_technology
+    label: Technology & Society
+  - id: theme_war
+    label: War & Conflict
+  - id: theme_mental_health
+    label: Mental Health
+  - id: theme_class
+    label: Class & Inequality
+  - id: theme_environment
+    label: Environment
+
+moods:
+  - id: mood_dark
+    label: Dark
+  - id: mood_lighthearted
+    label: Lighthearted
+  - id: mood_tense
+    label: Tense
+  - id: mood_inspirational
+    label: Inspirational
+  - id: mood_melancholic
+    label: Melancholic
+  - id: mood_whimsical
+    label: Whimsical
+  - id: mood_gritty
+    label: Gritty
+  - id: mood_cerebral
+    label: Cerebral
+
+entity_types:
+  - id: entity_person
+    label: Person
+    subtypes: [actor, director, writer, producer, composer, showrunner]
+  - id: entity_character
+    label: Character
+    subtypes: [protagonist, antagonist, supporting, recurring]
+  - id: entity_franchise
+    label: Franchise
+  - id: entity_location
+    label: Location
+    subtypes: [real, fictional]
+  - id: entity_organization
+    label: Organization
+  - id: entity_event
+    label: Event
+    subtypes: [historical, fictional]
+
+relation_types:
+  - id: rel_sequel_of
+    label: Sequel Of
+    source_type: title
+    target_type: title
+  - id: rel_prequel_of
+    label: Prequel Of
+    source_type: title
+    target_type: title
+  - id: rel_spinoff_of
+    label: Spinoff Of
+    source_type: title
+    target_type: title
+  - id: rel_remake_of
+    label: Remake Of
+    source_type: title
+    target_type: title
+  - id: rel_adaptation_of
+    label: Adaptation Of
+    source_type: title
+    target_type: entity
+  - id: rel_part_of_franchise
+    label: Part of Franchise
+    source_type: title
+    target_type: entity_franchise
+  - id: rel_features_character
+    label: Features Character
+    source_type: title
+    target_type: entity_character
+  - id: rel_set_in
+    label: Set In
+    source_type: title
+    target_type: entity_location
+
+maturity_ratings:
+  - id: maturity_g
+    label: General Audiences
+    age_threshold: 0
+  - id: maturity_pg
+    label: Parental Guidance
+    age_threshold: 7
+  - id: maturity_pg13
+    label: Parents Strongly Cautioned
+    age_threshold: 13
+  - id: maturity_r
+    label: Restricted
+    age_threshold: 17
+  - id: maturity_nc17
+    label: Adults Only
+    age_threshold: 18
+
+sensitivity_dimensions:
+  - id: sens_violence
+    label: Violence
+    levels: [none, mild, moderate, strong, extreme]
+  - id: sens_language
+    label: Language
+    levels: [none, mild, moderate, strong, extreme]
+  - id: sens_sexual_content
+    label: Sexual Content
+    levels: [none, mild, moderate, strong, explicit]
+  - id: sens_substance_use
+    label: Substance Use
+    levels: [none, mild, moderate, strong, extreme]
+  - id: sens_self_harm
+    label: Self-Harm Depiction
+    levels: [none, referenced, depicted, detailed]
+  - id: sens_discrimination
+    label: Discrimination Themes
+    levels: [none, referenced, depicted, detailed]
+  - id: sens_political
+    label: Political Sensitivity
+    levels: [none, low, moderate, high]
+  - id: sens_cultural
+    label: Cultural Sensitivity
+    levels: [none, low, moderate, high]
+  - id: sens_religious
+    label: Religious Sensitivity
+    levels: [none, low, moderate, high]

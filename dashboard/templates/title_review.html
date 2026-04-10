@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+{% block title %}Review Proposal — Editorial Metadata{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <a href="/" class="back-link">← Back to Queue</a>
+    <h1>Review Proposal <code id="proposal-id">{{ proposal_id }}</code></h1>
+</div>
+
+<div class="review-layout">
+    <div class="review-main">
+        <section class="card" id="metadata-fields">
+            <h2>Proposed Metadata</h2>
+            <div class="loading" id="fields-loading">Loading proposal…</div>
+        </section>
+
+        <section class="card" id="entities-section">
+            <h2>Extracted Entities</h2>
+            <div id="entities-list"></div>
+        </section>
+
+        <section class="card" id="relations-section">
+            <h2>Relations</h2>
+            <div id="relations-list"></div>
+        </section>
+
+        <section class="card" id="sensitivity-section">
+            <h2>Sensitivity Ratings</h2>
+            <div id="sensitivity-list"></div>
+        </section>
+    </div>
+
+    <div class="review-sidebar">
+        <section class="card">
+            <h2>Policy Flags</h2>
+            <div id="policy-flags"></div>
+        </section>
+
+        <section class="card">
+            <h2>Provenance</h2>
+            <div id="provenance-detail"></div>
+        </section>
+
+        <section class="card decision-card">
+            <h2>Your Decision</h2>
+            <form id="decision-form" onsubmit="submitDecision(event)">
+                <div class="form-group">
+                    <label for="reviewer-id">Reviewer ID</label>
+                    <input type="text" id="reviewer-id" value="editor_01" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Verdict</label>
+                    <div class="verdict-buttons">
+                        <label class="verdict-option">
+                            <input type="radio" name="verdict" value="approve" required>
+                            <span class="verdict-btn approve">Approve</span>
+                        </label>
+                        <label class="verdict-option">
+                            <input type="radio" name="verdict" value="edit">
+                            <span class="verdict-btn edit">Edit & Approve</span>
+                        </label>
+                        <label class="verdict-option">
+                            <input type="radio" name="verdict" value="reject">
+                            <span class="verdict-btn reject">Reject</span>
+                        </label>
+                        <label class="verdict-option">
+                            <input type="radio" name="verdict" value="escalate">
+                            <span class="verdict-btn escalate">Escalate</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group" id="overrides-group" style="display:none">
+                    <label for="field-overrides">Field Overrides (JSON)</label>
+                    <textarea id="field-overrides" rows="4" placeholder='{"genres": ["genre_drama"]}'></textarea>
+                </div>
+
+                <div class="form-group" id="escalation-group" style="display:none">
+                    <label for="escalation-reason">Escalation Reason</label>
+                    <textarea id="escalation-reason" rows="2"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="notes">Notes</label>
+                    <textarea id="notes" rows="3" placeholder="Optional reviewer notes…"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Submit Decision</button>
+            </form>
+            <div id="decision-result" style="display:none"></div>
+        </section>
+    </div>
+</div>
+
+<section class="card" id="audit-section">
+    <h2>Audit Trail</h2>
+    <div id="audit-log"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const proposalId = '{{ proposal_id }}';
+let proposalData = null;
+
+document.addEventListener('DOMContentLoaded', loadProposal);
+
+document.querySelectorAll('input[name="verdict"]').forEach(r => {
+    r.addEventListener('change', () => {
+        document.getElementById('overrides-group').style.display =
+            r.value === 'edit' ? 'block' : 'none';
+        document.getElementById('escalation-group').style.display =
+            r.value === 'escalate' ? 'block' : 'none';
+    });
+});
+
+async function loadProposal() {
+    try {
+        const res = await fetch(`/api/review/proposal/${proposalId}`);
+        if (!res.ok) throw new Error('Not found');
+        const data = await res.json();
+        proposalData = data.proposal;
+        renderProposal(proposalData);
+        loadAudit(data.title_id);
+    } catch (err) {
+        document.getElementById('fields-loading').innerHTML =
+            '<div class="error">Failed to load proposal</div>';
+    }
+}
+
+function renderProposal(p) {
+    renderFields(p.fields || []);
+    renderEntities(p.entities || []);
+    renderRelations(p.relations || []);
+    renderSensitivity(p.sensitivity_ratings || []);
+    renderPolicyFlags(p.policy_flags || []);
+    renderProvenance(p.fields || []);
+}
+
+function renderFields(fields) {
+    const container = document.getElementById('metadata-fields');
+    if (!fields.length) {
+        container.innerHTML = '<h2>Proposed Metadata</h2><p class="empty">No fields proposed</p>';
+        return;
+    }
+
+    const html = fields.map(f => `
+        <div class="field-row ${f.requires_review ? 'needs-review' : ''}">
+            <div class="field-header">
+                <span class="field-name">${f.field_name}</span>
+                <span class="confidence-badge confidence-${f.confidence_band}">
+                    ${(f.confidence * 100).toFixed(0)}% · ${f.confidence_band}
+                </span>
+                ${f.requires_review ? `<span class="badge badge-review" title="${f.review_reason || ''}">Needs Review</span>` : ''}
+            </div>
+            <div class="field-value">${formatValue(f.proposed_value)}</div>
+            ${f.alternatives.length ? `
+                <div class="field-alternatives">
+                    <span class="alt-label">Alternatives:</span>
+                    ${f.alternatives.map(a => `<span class="alt-value">${a.id} (${(a.confidence * 100).toFixed(0)}%)</span>`).join(' ')}
+                </div>
+            ` : ''}
+            ${f.provenance?.reasoning ? `
+                <details class="evidence-detail">
+                    <summary>Evidence & Reasoning</summary>
+                    <p>${f.provenance.reasoning}</p>
+                    ${(f.provenance.evidence || []).map(e => `
+                        <div class="evidence-span">
+                            <span class="evidence-source">${e.source_type}</span>
+                            ${e.text ? `<q>${e.text}</q>` : ''}
+                        </div>
+                    `).join('')}
+                </details>
+            ` : ''}
+        </div>
+    `).join('');
+
+    container.innerHTML = `<h2>Proposed Metadata</h2>${html}`;
+}
+
+function renderEntities(entities) {
+    const el = document.getElementById('entities-list');
+    if (!entities.length) { el.innerHTML = '<p class="empty">None extracted</p>'; return; }
+    el.innerHTML = entities.map(e => `
+        <div class="entity-card">
+            <strong>${e.name}</strong>
+            <span class="badge badge-entity">${e.entity_type}${e.subtype ? ' · ' + e.subtype : ''}</span>
+            <span class="confidence-badge confidence-${e.confidence >= 0.8 ? 'high' : e.confidence >= 0.5 ? 'medium' : 'low'}">
+                ${(e.confidence * 100).toFixed(0)}%
+            </span>
+            ${e.aliases.length ? `<div class="aliases">Also: ${e.aliases.join(', ')}</div>` : ''}
+        </div>
+    `).join('');
+}
+
+function renderRelations(relations) {
+    const el = document.getElementById('relations-list');
+    if (!relations.length) { el.innerHTML = '<p class="empty">None extracted</p>'; return; }
+    el.innerHTML = relations.map(r => `
+        <div class="relation-card">
+            <span class="relation-source">${r.source_id}</span>
+            <span class="relation-type">${r.relation_type}</span>
+            <span class="relation-target">${r.target_id}</span>
+            <span class="confidence-badge">${(r.confidence * 100).toFixed(0)}%</span>
+        </div>
+    `).join('');
+}
+
+function renderSensitivity(ratings) {
+    const el = document.getElementById('sensitivity-list');
+    if (!ratings.length) { el.innerHTML = '<p class="empty">None assessed</p>'; return; }
+    el.innerHTML = ratings.map(s => `
+        <div class="sensitivity-row">
+            <span class="sens-dimension">${s.dimension}</span>
+            <span class="sens-level sens-level-${s.level}">${s.level}</span>
+            <span class="confidence-badge">${(s.confidence * 100).toFixed(0)}%</span>
+        </div>
+    `).join('');
+}
+
+function renderPolicyFlags(flags) {
+    const el = document.getElementById('policy-flags');
+    if (!flags.length) { el.innerHTML = '<p class="empty">No flags</p>'; return; }
+    el.innerHTML = flags.map(f => `
+        <div class="flag-card flag-${f.severity}">
+            <div class="flag-header">
+                <span class="badge badge-${f.severity}">${f.severity.toUpperCase()}</span>
+                <code>${f.rule_id}</code>
+            </div>
+            <p>${f.message}</p>
+            ${f.region_codes.length ? `<div class="flag-regions">Regions: ${f.region_codes.join(', ')}</div>` : ''}
+        </div>
+    `).join('');
+}
+
+function renderProvenance(fields) {
+    const el = document.getElementById('provenance-detail');
+    const stages = [...new Set(fields.map(f => f.provenance?.pipeline_stage).filter(Boolean))];
+    const models = [...new Set(fields.map(f => f.provenance?.model_id).filter(Boolean))];
+    const taxonomyVersions = [...new Set(fields.map(f => f.provenance?.taxonomy_version).filter(Boolean))];
+
+    el.innerHTML = `
+        <div class="provenance-info">
+            <div><strong>Pipeline stages:</strong> ${stages.join(', ') || '—'}</div>
+            <div><strong>Model(s):</strong> ${models.join(', ') || '—'}</div>
+            <div><strong>Taxonomy version:</strong> ${taxonomyVersions.join(', ') || '—'}</div>
+        </div>
+    `;
+}
+
+async function loadAudit(titleId) {
+    if (!titleId) return;
+    try {
+        const res = await fetch(`/api/review/audit/${titleId}`);
+        const data = await res.json();
+        const el = document.getElementById('audit-log');
+        if (!data.events.length) { el.innerHTML = '<p class="empty">No events</p>'; return; }
+        el.innerHTML = `<table class="audit-table">
+            <thead><tr><th>Time</th><th>Event</th><th>Actor</th><th>Details</th></tr></thead>
+            <tbody>${data.events.map(e => `
+                <tr>
+                    <td>${e.timestamp || '—'}</td>
+                    <td><code>${e.event_type}</code></td>
+                    <td>${e.actor}</td>
+                    <td><code>${JSON.stringify(e.detail).slice(0, 120)}</code></td>
+                </tr>
+            `).join('')}</tbody>
+        </table>`;
+    } catch {}
+}
+
+async function submitDecision(event) {
+    event.preventDefault();
+    const verdict = document.querySelector('input[name="verdict"]:checked')?.value;
+    if (!verdict) return;
+
+    let fieldOverrides = {};
+    if (verdict === 'edit') {
+        try {
+            const raw = document.getElementById('field-overrides').value;
+            if (raw) fieldOverrides = JSON.parse(raw);
+        } catch { alert('Invalid JSON in field overrides'); return; }
+    }
+
+    const body = {
+        reviewer_id: document.getElementById('reviewer-id').value,
+        verdict: verdict,
+        field_overrides: fieldOverrides,
+        notes: document.getElementById('notes').value || null,
+        escalation_reason: verdict === 'escalate' ? document.getElementById('escalation-reason').value : null,
+        time_spent_seconds: null,
+    };
+
+    try {
+        const res = await fetch(`/api/review/proposal/${proposalId}/decide`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        const el = document.getElementById('decision-result');
+        el.style.display = 'block';
+        el.innerHTML = `<div class="success">Decision recorded: <strong>${data.verdict}</strong> (${data.decision_id})</div>`;
+        document.getElementById('decision-form').style.display = 'none';
+    } catch (err) {
+        alert('Failed to submit decision');
+    }
+}
+
+function formatValue(val) {
+    if (Array.isArray(val)) return val.map(v => `<span class="tag">${v}</span>`).join(' ');
+    if (typeof val === 'object') return `<code>${JSON.stringify(val)}</code>`;
+    return `<span class="tag">${val}</span>`;
+}
+</script>
+{% endblock %}

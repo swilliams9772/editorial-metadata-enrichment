@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Editorial Metadata Enrichment{% endblock %}</title>
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <nav class="top-nav">
+        <div class="nav-brand">
+            <span class="nav-icon">◆</span>
+            Editorial Metadata Enrichment
+        </div>
+        <div class="nav-links">
+            <a href="/" class="nav-link {% block nav_queue %}{% endblock %}">Review Queue</a>
+            <a href="/metrics" class="nav-link {% block nav_metrics %}{% endblock %}">Metrics</a>
+            <a href="/docs" class="nav-link" target="_blank">API Docs</a>
+        </div>
+    </nav>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="/static/review.js"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

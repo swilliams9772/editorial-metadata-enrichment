@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Metrics — Editorial Metadata{% endblock %}
+{% block nav_metrics %}active{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Pipeline Metrics</h1>
+</div>
+
+<div class="metrics-grid" id="metrics-grid">
+    <div class="loading">Loading metrics…</div>
+</div>
+
+<section class="card" id="review-stats">
+    <h2>Review Queue Statistics</h2>
+    <div id="review-stats-content"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', loadMetrics);
+
+async function loadMetrics() {
+    try {
+        const res = await fetch('/api/evaluation/dashboard');
+        const data = await res.json();
+        renderMetrics(data.metrics);
+        renderReviewStats(data.review_queue_stats, data.decision_log);
+    } catch {
+        document.getElementById('metrics-grid').innerHTML =
+            '<div class="error">Failed to load metrics</div>';
+    }
+}
+
+function renderMetrics(m) {
+    const cards = [
+        { label: 'Completeness Uplift', value: fmtPct(m.metadata_completeness_uplift), icon: '📈' },
+        { label: 'Acceptance Rate', value: fmtPct(m.editor_acceptance_rate), icon: '✓' },
+        { label: 'Correction Rate', value: fmtPct(m.correction_rate), icon: '✎' },
+        { label: 'Avg Review Time', value: `${m.avg_time_saved_seconds.toFixed(0)}s`, icon: '⏱' },
+        { label: 'Sensitive Precision', value: fmtPct(m.sensitive_field_precision), icon: '🛡' },
+        { label: 'Taxonomy Consistency', value: fmtPct(m.taxonomy_consistency), icon: '🏷' },
+        { label: 'Escalation Rate', value: fmtPct(m.policy_escalation_rate), icon: '⚠' },
+        { label: 'Avg Confidence', value: fmtPct(m.avg_confidence), icon: '◆' },
+        { label: 'Total Proposals', value: m.total_proposals, icon: '#' },
+        { label: 'Total Decisions', value: m.total_decisions, icon: '#' },
+        { label: 'Auto-Approved', value: m.auto_approved, icon: '⚡' },
+        { label: 'Proposals w/ Flags', value: m.proposals_with_flags, icon: '🚩' },
+    ];
+
+    document.getElementById('metrics-grid').innerHTML = cards.map(c => `
+        <div class="metric-card">
+            <div class="metric-icon">${c.icon}</div>
+            <div class="metric-value">${c.value}</div>
+            <div class="metric-label">${c.label}</div>
+        </div>
+    `).join('');
+}
+
+function renderReviewStats(queue, decisions) {
+    const el = document.getElementById('review-stats-content');
+    el.innerHTML = `
+        <div class="stats-row">
+            <div><strong>Queue Total:</strong> ${queue.total}</div>
+            <div><strong>Pending:</strong> ${queue.pending}</div>
+            <div><strong>In Review:</strong> ${queue.in_review}</div>
+            <div><strong>Completed:</strong> ${queue.completed}</div>
+            <div><strong>Overdue:</strong> ${queue.overdue}</div>
+        </div>
+        <div class="stats-row">
+            <div><strong>Decisions Total:</strong> ${decisions.total_decisions}</div>
+            <div><strong>Acceptance Rate:</strong> ${fmtPct(decisions.acceptance_rate)}</div>
+            <div><strong>Correction Rate:</strong> ${fmtPct(decisions.correction_rate)}</div>
+        </div>
+    `;
+}
+
+function fmtPct(v) { return (v * 100).toFixed(1) + '%'; }
+</script>
+{% endblock %}
